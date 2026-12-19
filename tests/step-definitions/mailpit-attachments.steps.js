@@ -91,7 +91,7 @@ Then(/^the attachment "([^"]*)" should( not)? contain "([^"]*)"$/, async functio
 
 /**
  * A file the email carries is the same, byte for byte, as a file of the project (a path from the project's folder, or
- * from tests/fixtures/).
+ * from tests/fixtures/; else the pack's own tests/fixtures/).
  *
  * Example #1: Then the attachment "report.pdf" should be the same as the file "site/files/report.pdf"
  * Example #2: Then the attachment "notes.txt" should be the same as the file "notes.txt"
@@ -101,9 +101,11 @@ Then(/^the attachment "([^"]*)" should( not)? contain "([^"]*)"$/, async functio
  */
 Then(/^the attachment "([^"]*)" should be the same as the file "([^"]*)"$/, async function (file, local) {
   const { mail, file: a } = await attachment(this, file);
-  const where = [path.resolve(local), path.resolve('tests', 'fixtures', local)].find((p) => fs.existsSync(p));
+  // The project's file, else the one of this package's tests/fixtures/ (the files its features compare).
+  const packFixtures = path.join(__dirname, '..', 'fixtures');
+  const where = [path.resolve(local), path.resolve('tests', 'fixtures', local), path.join(packFixtures, path.basename(local))].find((p) => fs.existsSync(p));
   if (!where) {
-    throw friendly({ message: `There is no file "${local}" to compare the attachment "${file}" with.`, hint: `Looked in ${process.cwd()} and its tests/fixtures/ folder.` });
+    throw friendly({ message: `There is no file "${local}" to compare the attachment "${file}" with.`, hint: `Looked in ${process.cwd()}, its tests/fixtures/ folder and the pack's own tests/fixtures/.` });
   }
   const want = crypto.createHash('sha256').update(fs.readFileSync(where)).digest('hex');
   let got = a.sha256;

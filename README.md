@@ -198,7 +198,7 @@ scenarios above, passed) and the HTML report it wrote:
 
 ```
 3 scenarios (3 passed)
-18 steps (18 passed)
+14 steps (14 passed)
 ```
 
 From there, copy the features of [`tests/features/`](tests/features/). They also ship in the package, under
