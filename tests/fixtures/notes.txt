@@ -1,0 +1,3 @@
+Webship mail demo report
+Visits: 42
+Sign-ups: 7
