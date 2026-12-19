@@ -1,0 +1,12 @@
+node_modules/
+.claude/
+tests/reports/*.json
+tests/reports/*.html
+tests/reports/*.pdf
+screenshots/
+videos/
+*.log
+.DS_Store
+site/accounts.json
+site/.demo.pid
+site/.demo.log

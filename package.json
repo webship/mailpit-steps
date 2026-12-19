@@ -1,0 +1,77 @@
+{
+  "name": "@webship-js/mailpit-steps",
+  "version": "2.0.0",
+  "description": "Cucumber step definitions for the mail a site sends, read in the local mail catcher (Mailpit, built into every DDEV project), a plugin for webship-js (Playwright and Cucumber): the email half of sign-up, password reset and login-code recipes. Wait for the newest email to an address, check its subject, sender, words, HTML and text parts and headers, follow a link in it, type its code, check its attachments, empty the inbox, through the catcher's API and in its web inbox.",
+  "main": "tests/step-definitions/mailpit-defaults.js",
+  "files": [
+    "tests/step-definitions/",
+    "tests/features/",
+    "tests/fixtures/",
+    "site/server.js",
+    "site/files/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "cucumber-js --config cucumber.js",
+    "test:dry": "cucumber-js --config cucumber.js --dry-run",
+    "test:examples": "node tests/check-examples.js",
+    "test:paths": "node tests/check-paths.js",
+    "test:must-fail": "node tests/check-must-fail.js",
+    "test:chromium": "BROWSER=chromium cucumber-js --config cucumber.js",
+    "test:firefox": "BROWSER=firefox cucumber-js --config cucumber.js",
+    "test:webkit": "BROWSER=webkit cucumber-js --config cucumber.js",
+    "test:headed": "HEADLESS=false cucumber-js --config cucumber.js",
+    "generate-reports": "generate-reports",
+    "test:fast": "SLOW_MO=0 cucumber-js --config cucumber.js",
+    "demo": "node site/server.js"
+  },
+  "keywords": [
+    "webship-js",
+    "mailpit",
+    "mail",
+    "email",
+    "inbox",
+    "mail-catcher",
+    "password-reset",
+    "sign-up",
+    "email-testing",
+    "cucumber",
+    "cucumber-js",
+    "playwright",
+    "bdd",
+    "gherkin",
+    "step-definitions",
+    "e2e-testing"
+  ],
+  "author": "Webship.co",
+  "funding": {
+    "type": "individual",
+    "url": "https://webship.co/sponsor"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/webship/mailpit-steps.git"
+  },
+  "bugs": {
+    "url": "https://github.com/webship/mailpit-steps/issues"
+  },
+  "homepage": "https://github.com/webship/mailpit-steps#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">= 24.0"
+  },
+  "peerDependencies": {
+    "webship-js": "^2.0.21"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.0",
+    "webship-js": "^2.0.21"
+  },
+  "overrides": {
+    "@cucumber/cucumber": "^12"
+  }
+}
