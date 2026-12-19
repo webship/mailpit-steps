@@ -415,7 +415,7 @@ its API documentation (`/api/v1/messages`, `/search`, `/message/{ID}`, `/headers
 | `GET /api/v1/message/{ID}`: `Text`, `HTML`, `ReplyTo`, `Attachments` with `PartID`, `ContentType` and checksums | the email's words, parts, Reply-To and files |
 | `GET /api/v1/message/{ID}/headers`, `/part/{PartID}` | `the email header "…" should be "…"`, `the attachment "…" should contain "…"` |
 | `DELETE /api/v1/messages` | `the inbox is empty` |
-| The inbox: `[data-testid=message-row]`, `[data-testid=message-subject]`, `[data-testid=unread-badge]`, the "Search mailbox" box, the views as tabs, the "Delete all messages?" dialog | the web inbox steps |
+| The inbox: `[data-testid=message-row]`, `[data-testid=message-subject]`, `[data-testid=unread-badge]` (from release 1.32; before them the rows are the `a.message` links to `/view/<ID>`, the unread count its `title`), the "Search mailbox" box, the views as tabs, the "Delete all messages?" dialog (skipped when the inbox's settings skip confirmations) | the web inbox steps |
 
 ## Testing this package
 
@@ -449,6 +449,7 @@ round found what the steps must know:
 - each view's tab is there twice (the wide bar and the menu of narrow screens), as is the unread count: the steps use
   the visible one;
 - new mail shows up in the list without a reload;
+- the release DDEV ships (1.31) has no `data-testid` marks and labels the search box "Search": the steps fall back to the rows' links and the box's placeholder, and are proven on both (1.31 in DDEV, 1.35 standalone);
 - the inbox and the pack's API answers agree on the subject, the addresses and the files.
 
 ## Sponsor

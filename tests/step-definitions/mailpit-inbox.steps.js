@@ -9,6 +9,7 @@ const { When, Then } = require('@cucumber/cucumber');
 const { friendly } = require('webship-js/tests/step-definitions/webship');
 const h = require('./mailpit-helpers');
 
+// The rows of the list: their data-testid (from release 1.32), else the links to an email the list is made of.
 const ROW = '[data-testid="message-row"], a.message[href*="/view/"]';
 const EMPTY_TEXT = /No messages in your mailbox|No results/i;
 
@@ -78,7 +79,8 @@ When(/^(?:(?:I am|we are) on|(?:I|we) go to) the inbox$/, async function () {
  * Example #5: When I search the inbox for "is:unread"
  */
 When(/^(?:I|we) search the inbox for "([^"]*)"$/, async function (query) {
-  const box = this.page.getByLabel('Search mailbox');
+  // The box is labelled "Search mailbox" (from release 1.32) or "Search", and always shows that placeholder.
+  const box = this.page.getByPlaceholder('Search mailbox').filter({ visible: true });
   if (!(await box.count())) {
     throw friendly({ message: 'There is no search box on the page.', hint: `The browser is at ${this.page.url()}: go to the inbox first.` });
   }
@@ -285,9 +287,13 @@ When(/^(?:I|we) delete all emails in the inbox$/, async function () {
     throw friendly({ message: 'There is no "Delete all" button on the page.', hint: 'The inbox shows it when it holds mail; go to the inbox first.' });
   }
   await button.first().click();
+  // The dialog that asks, unless the inbox's settings skip confirmations: then the list empties at once.
   const dialog = page.getByRole('dialog').filter({ visible: true });
-  await dialog.first().waitFor({ state: 'visible', timeout: timeout(this) });
-  await dialog.first().getByRole('button', { name: 'Delete', exact: true }).click();
+  const asked = await Promise.race([
+    dialog.first().waitFor({ state: 'visible', timeout: timeout(this) }).then(() => true),
+    page.getByText(EMPTY_TEXT).first().waitFor({ state: 'visible', timeout: timeout(this) }).then(() => false),
+  ]).catch(() => true);
+  if (asked) await dialog.first().getByRole('button', { name: 'Delete', exact: true }).click();
   await page.getByText(EMPTY_TEXT).first().waitFor({ state: 'visible', timeout: timeout(this) }).catch(async (err) => {
     throw friendly({ message: 'The inbox is not empty after "Delete all".', cause: err, hint: 'Is mail still arriving?' });
   });
