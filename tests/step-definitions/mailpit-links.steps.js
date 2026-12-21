@@ -6,7 +6,10 @@
 // code is a number standing alone in the email's words.
 
 const { When, Then } = require('@cucumber/cucumber');
-const { friendly } = require('webship-js/tests/step-definitions/webship');
+const {
+  friendly, gotoUrl, waitBudget, fillLocator,
+} = require('webship-js/tests/step-definitions/webship');
+const { getLastResponse } = require('webship-js/tests/step-definitions/response.steps');
 const h = require('./mailpit-helpers');
 
 const linkList = (all) => h.listed(all.map((l) => (l.label ? `${l.label} → ${l.url}` : l.url)));
@@ -61,11 +64,13 @@ When(/^(?:I|we) follow (?:the link (to )?"([^"]*)"|the (first) link) in the emai
   const link = await findLink(this, first ? 'first' : to ? 'to' : 'label', target);
   let response;
   try {
-    response = await this.page.goto(link.url, { waitUntil: 'load', timeout: 30000 });
+    await gotoUrl(this.page, link.url);
+    await this.smartSettle();
+    response = await getLastResponse(this);
   } catch (err) {
     throw friendly({ message: `The link ${link.label ? `"${link.label}" ` : ''}of the email did not open.`, cause: err, hint: `It leads to ${link.url}: is the site the mail links to running at that address?` });
   }
-  this.mailFollowed = { url: link.url, status: response ? response.status() : 0 };
+  this.mailFollowed = { url: link.url, status: response ? response.status : 0 };
 });
 
 /**
@@ -84,7 +89,7 @@ Then(/^every link in the email should work$/, async function () {
   const broken = [];
   for (const link of [...new Map(all.map((l) => [l.url, l])).values()]) {
     try {
-      const r = await this.context.request.get(link.url, { failOnStatusCode: false, timeout: 20000, maxRedirects: 5 });
+      const r = await this.context.request.get(link.url, { failOnStatusCode: false, timeout: waitBudget(this, 'page'), maxRedirects: 5 });
       if (r.status() >= 400) broken.push(`${link.url} (${r.status()})`);
     } catch (err) {
       broken.push(`${link.url} (${String(err.message || err).split('\n')[0]})`);
@@ -140,8 +145,9 @@ When(/^(?:I|we) fill in "([^"]*)" with the (?:(\d+)-digit )?code from the email$
   ];
   for (const c of candidates) {
     const visible = c.filter({ visible: true });
+    // The page is open and settled (the step before opened it): what it holds now is what a person sees.
     if ((await visible.count()) > 0) {
-      await visible.first().fill(found[0]);
+      await fillLocator(page, visible.first(), found[0], field);
       this.mailCode = found[0];
       return;
     }

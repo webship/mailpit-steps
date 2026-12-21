@@ -1,6 +1,6 @@
 {
   "name": "@webship-js/mailpit-steps",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Cucumber step definitions for the mail a site sends, read in the local mail catcher (Mailpit, built into every DDEV project), a plugin for webship-js (Playwright and Cucumber): the email half of sign-up, password reset and login-code recipes. Wait for the newest email to an address, check its subject, sender, words, HTML and text parts and headers, follow a link in it, type its code, check its attachments, empty the inbox, through the catcher's API and in its web inbox.",
   "main": "tests/step-definitions/mailpit-defaults.js",
   "files": [
@@ -10,6 +10,7 @@
     "site/server.js",
     "site/files/",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
@@ -65,11 +66,11 @@
     "node": ">= 24.0"
   },
   "peerDependencies": {
-    "webship-js": "^2.0.21"
+    "webship-js": "^2.0.22"
   },
   "devDependencies": {
     "tsx": "^4.23.0",
-    "webship-js": "^2.0.21"
+    "webship-js": "^2.0.22"
   },
   "overrides": {
     "@cucumber/cucumber": "^12"

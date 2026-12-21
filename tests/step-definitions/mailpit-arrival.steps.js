@@ -6,7 +6,7 @@
 // scenario started counts.
 
 const { Given, When, Then } = require('@cucumber/cucumber');
-const { friendly } = require('webship-js/tests/step-definitions/webship');
+const { friendly, waitOut } = require('webship-js/tests/step-definitions/webship');
 const h = require('./mailpit-helpers');
 
 /**
@@ -54,8 +54,9 @@ Then(/^an email to "([^"]*)"(?: with the subject "([^"]*)")? should arrive$/, as
  */
 Then(/^no email to "([^"]*)"(?: with the subject "([^"]*)")? should arrive$/, async function (who, subject) {
   const to = h.address(this, who);
-  const quiet = Number(h.settings(this).quiet || 3) * 1000;
-  await new Promise((r) => setTimeout(r, quiet));
+  // The one wall-clock wait of the pack (rule 1.8 of the steps standard): nothing can say that a mail will never come,
+  // so the step gives the site its configured quiet time (worldParameters.mail.quiet) before it looks.
+  await waitOut(this, h.quietFor(this), 'the quiet time for mail');
   const v = await h.mailFor(this, to, subject);
   if (v.hits.length) {
     throw friendly({
@@ -87,7 +88,8 @@ Then(/^(\d+|no|one|two|three|four|five|six|seven|eight|nine|ten) emails? to "([^
       hint: 'Only mail that arrived after the scenario started counts.',
     }), h.waitFor(this));
   } else {
-    await new Promise((r) => setTimeout(r, Number(h.settings(this).quiet || 3) * 1000));
+    // The rule-1.8 wait: the configured quiet time (worldParameters.mail.quiet) before it counts no mail.
+    await waitOut(this, h.quietFor(this), 'the quiet time for mail');
   }
   v = await h.mailFor(this, to);
   if (v.hits.length !== want) {

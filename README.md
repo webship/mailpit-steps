@@ -143,6 +143,8 @@ module.exports = {
       // The site's mail catcher: a DDEV project serves it at port 8026 of the site. `wait`: how long a step waits
       // for an email to arrive (seconds).
       mail: { url: process.env.MAIL_URL || `${launchUrl}:8026`, wait: 15 },
+      // The ceilings of webship-js's waitBudget, in ms: mail.wait falls back to page, mail.quiet to lookup.
+      timeouts: { lookup: 5000, step: 10000, page: 30000 },
       // The waits webship-js adds around each page, scenario and step (milliseconds).
       minWaitTime: { page: 3000, before_scenario: 0, after_scenario: 0, before_step: 0, after_step: 0 },
       // The accounts of the site, by handle: an address in a step can be a handle ("editor").
@@ -278,9 +280,10 @@ with "..."`, `I press "..."`, `I should see "..."`), or the steps of the site's 
 - **The mail of the scenario.** A step reads the mail that arrived after the scenario started, newest first, so mail
   of an earlier scenario or run never answers it. An address is matched in the To and Cc of an email; a subject by its
   words (letter case and white space aside).
-- **No fixed sleeps.** A step that expects mail asks the catcher again and again until it arrives (up to
-  `mail.wait` seconds, 15 by default), and fails at once when it is there. Only "no email … should arrive" waits a set
-  time (`mail.quiet`, 3 seconds) before it looks, since nothing can say that a mail will never come.
+- **No fixed sleeps.** A step that expects mail asks the catcher again and again, with webship-js's `eventually`, until
+  it arrives (up to `mail.wait` seconds, else webship-js's `timeouts.page`), and goes on at once when it is there. Only
+  "no email … should arrive" waits a set time (`mail.quiet` seconds, else `timeouts.lookup`, through webship-js's
+  `waitOut`) before it looks, since nothing can say that a mail will never come. No length is written in the code.
 - **"The email".** `I open the newest email to "..."` picks one, and the steps about "the email" read it in full once
   (its text and HTML parts, its files) from the API.
 - **Links the way a person sees them.** A link is named by the words on it in the HTML part, or by its address or a
@@ -302,8 +305,8 @@ with "..."`, `I press "..."`, `I should see "..."`), or the steps of the site's 
 | Key | Default | What it does |
 | --- | --- | --- |
 | `url` | `MAIL_URL`, else port 8026 of `launchUrl` | The address of the mail catcher (its inbox and API). `worldParameters.mailUrl`, which other packs read, works too. |
-| `wait` | 15 | How long a step waits for an email to arrive (seconds). |
-| `quiet` | 3 | How long "no email … should arrive" gives the site first (seconds). |
+| `wait` | `MAIL_WAIT`, else `timeouts.page` (30 s) | How long a step waits for an email to arrive (seconds). This repository's `cucumber.js` sets 15. |
+| `quiet` | `MAIL_QUIET`, else `timeouts.lookup` (5 s) | How long "no email … should arrive" gives the site first (seconds). This repository's `cucumber.js` sets 3. |
 | `since` | `'scenario'` | Which mail counts: what arrived after the scenario started, or `'any'`. |
 | `slack` | 0 | A catcher on another machine whose clock is behind: how many seconds to allow. |
 
