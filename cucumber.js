@@ -88,6 +88,9 @@ module.exports = {
         // A catcher on another machine whose clock is behind: how many seconds to allow (0: they share a clock).
         slack: Number(process.env.MAIL_SLACK || 0),
       },
+      // The ceilings of the waits, in ms (webship-js's waitBudget; WEBSHIP_WAIT_LOOKUP, _STEP and _PAGE win). The mail
+      // steps fall back to page for mail.wait and to lookup for mail.quiet when those are not set.
+      timeouts: { lookup: 5000, step: 10000, page: 30000 },
       // Video of the browser: 'off', 'on', 'on-failure' or 'tag' (scenarios tagged @video; @no-video opts out).
       video: { mode: process.env.WEBSHIP_VIDEO || 'off', dir: './videos', size: { width: 1280, height: 720 }, filenamePattern: '{datetime}.{feature_file}.{scenario}.{status}.{ext}' },
       // JavaScript errors the page raises: 'warn' reports them, 'fail' fails the scenario, 'off' ignores them;

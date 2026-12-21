@@ -6,15 +6,23 @@
 // "No messages" line) or for the opened email's header table, never for a fixed time.
 
 const { When, Then } = require('@cucumber/cucumber');
-const { friendly } = require('webship-js/tests/step-definitions/webship');
+const {
+  friendly, isTimeout, gotoUrl, waitBudget, clickLocator, fillLocator,
+} = require('webship-js/tests/step-definitions/webship');
 const h = require('./mailpit-helpers');
 
 // The rows of the list: their data-testid (from release 1.32), else the links to an email the list is made of.
 const ROW = '[data-testid="message-row"], a.message[href*="/view/"]';
 const EMPTY_TEXT = /No messages in your mailbox|No results/i;
 
+/** How long an inbox step waits for the inbox: the longer of the mail wait and webship-js's waitBudget(world, 'page'). */
 function timeout(world) {
-  return Math.max(h.waitFor(world), 15000);
+  return Math.max(h.waitFor(world), waitBudget(world, 'page'));
+}
+
+/** How long a step gives the inbox to show something it should not: webship-js's waitBudget(world, 'lookup'). */
+function glance(world) {
+  return waitBudget(world, 'lookup');
 }
 
 /** Waits until the inbox shows its list: rows, or the line that says there are none. */
@@ -61,7 +69,7 @@ async function emailReady(world) {
 When(/^(?:(?:I am|we are) on|(?:I|we) go to) the inbox$/, async function () {
   const url = `${h.mailUrl(this)}/`;
   try {
-    await this.page.goto(url, { waitUntil: 'load', timeout: 30000 });
+    await gotoUrl(this.page, url);
   } catch (err) {
     throw friendly({ message: 'The inbox did not open.', cause: err, hint: `Set worldParameters.mail.url (or MAIL_URL) to the mail catcher; now ${url}.` });
   }
@@ -81,12 +89,20 @@ When(/^(?:(?:I am|we are) on|(?:I|we) go to) the inbox$/, async function () {
 When(/^(?:I|we) search the inbox for "([^"]*)"$/, async function (query) {
   // The box is labelled "Search mailbox" (from release 1.32) or "Search", and always shows that placeholder.
   const box = this.page.getByPlaceholder('Search mailbox').filter({ visible: true });
-  if (!(await box.count())) {
+  try {
+    await box.first().waitFor({ state: 'visible', timeout: glance(this) });
+  } catch (err) {
+    if (!isTimeout(err)) throw err;
     throw friendly({ message: 'There is no search box on the page.', hint: `The browser is at ${this.page.url()}: go to the inbox first.` });
   }
-  await box.first().fill(query);
+  await fillLocator(this.page, box.first(), query, 'Search mailbox');
   await box.first().press('Enter');
-  await this.page.waitForURL(/\/search\?/, { timeout: timeout(this) }).catch(() => {});
+  try {
+    await this.page.waitForURL(/\/search\?/, { timeout: timeout(this) });
+  } catch (err) {
+    // An inbox that searches without changing its address shows the results in place: the list is read next.
+    if (!isTimeout(err)) throw err;
+  }
   await listReady(this);
 });
 
@@ -107,7 +123,7 @@ Then(/^the inbox should( not)? list the email "([^"]*)"$/, async function (notCa
     message: `The inbox ${want ? 'does not list' : 'lists'} the email "${subject}".`,
     cause: `it lists ${h.listed((list || []).map((r) => r.subject || r.text))}`,
     hint: 'The list shows the subject of each email; a search narrows it.',
-  }), want ? timeout(this) : 1500);
+  }), want ? timeout(this) : glance(this));
 });
 
 /**
@@ -127,8 +143,9 @@ Then(/^the inbox should (list|show) (\d+|no|one|two|three|four|five|six|seven|ei
     const read = async () => {
       // The badge of the Inbox button (a second copy sits in the menu of narrow screens); none when nothing is unread.
       const badges = this.page.locator('[data-testid="unread-badge"], [title="Unread messages"]').filter({ visible: true });
-      if (!(await badges.count())) return 0;
-      return Number((await badges.first().innerText()).replace(/\D/g, '')) || 0;
+      // One read of what is there now (allInnerTexts does not wait for an element): it runs inside a wait.
+      const texts = await badges.allInnerTexts();
+      return texts.length ? Number(texts[0].replace(/\D/g, '')) || 0 : 0;
     };
     await h.eventually(this, read, (v) => v === want, (v) => ({ message: `The inbox shows ${v} unread emails, not ${want}.`, hint: 'Opening an email marks it read (in the inbox and through the API).' }), timeout(this));
     return;
@@ -153,7 +170,7 @@ Then(/^the inbox should (list|show) (\d+|no|one|two|three|four|five|six|seven|ei
 When(/^(?:I|we) open the email(?: "([^"]*)")? in the inbox$/, async function (subject) {
   if (!subject) {
     const mail = await h.current(this);
-    await this.page.goto(`${h.mailUrl(this)}/view/${mail.id}`, { waitUntil: 'load', timeout: 30000 });
+    await gotoUrl(this.page, `${h.mailUrl(this)}/view/${mail.id}`);
     await emailReady(this);
     return;
   }
@@ -164,7 +181,7 @@ When(/^(?:I|we) open the email(?: "([^"]*)")? in the inbox$/, async function (su
     hint: 'Go to the inbox first, or search it.',
   }), timeout(this));
   const hit = list.find((r) => h.holds(r.subject || r.text, subject));
-  await this.page.locator(ROW).filter({ hasText: hit.subject || subject }).first().click();
+  await clickLocator(this.page, this.page.locator(ROW).filter({ hasText: hit.subject || subject }).first(), hit.subject || subject, { world: this, timeout: timeout(this) });
   await emailReady(this);
   if (hit.id) this.mailCurrent = hit.id;
 });
@@ -188,8 +205,13 @@ When(/^(?:I|we) switch to the "([^"]*)" view of the email$/, async function (nam
     throw friendly({ message: `The email has no "${name}" view.`, cause: `its views: ${h.listed(names)}`, hint: 'A plain-text email has no HTML views; an email without HTML shows no HTML Check.' });
   }
   const tab = tabs.nth(index);
-  await tab.click();
-  await this.page.waitForFunction((el) => el.getAttribute('aria-selected') === 'true', await tab.elementHandle(), { timeout: timeout(this) });
+  await clickLocator(this.page, tab, names[index], { world: this, timeout: timeout(this) });
+  try {
+    await tab.and(this.page.locator('[aria-selected="true"]')).waitFor({ state: 'attached', timeout: timeout(this) });
+  } catch (err) {
+    if (!isTimeout(err)) throw err;
+    throw friendly({ message: `The "${name}" view of the email did not open.`, hint: 'A view opens when its tab is clicked; is a dialog over the tabs?' });
+  }
 });
 
 /** The words of the view now shown: the active tab panel, with the words of the HTML preview frame inside it. */
@@ -223,7 +245,7 @@ Then(/^the email view should( not)? show "([^"]*)"$/, async function (notCase, w
     message: `The view of the email ${want ? 'does not show' : 'shows'} "${words}".`,
     cause: `it shows "${h.excerpt(t || '', 300)}"`,
     hint: 'Switch to the view that holds the words: HTML, Text, Headers or Raw.',
-  }), want ? timeout(this) : 1000);
+  }), want ? timeout(this) : glance(this));
 });
 
 /**
@@ -283,19 +305,31 @@ When(/^(?:I|we) delete all emails in the inbox$/, async function () {
   await listReady(this);
   const page = this.page;
   const button = page.getByRole('button', { name: 'Delete all' }).filter({ visible: true });
-  if (!(await button.count())) {
+  try {
+    await button.first().waitFor({ state: 'visible', timeout: glance(this) });
+  } catch (err) {
+    if (!isTimeout(err)) throw err;
     throw friendly({ message: 'There is no "Delete all" button on the page.', hint: 'The inbox shows it when it holds mail; go to the inbox first.' });
   }
-  await button.first().click();
-  // The dialog that asks, unless the inbox's settings skip confirmations: then the list empties at once.
+  await clickLocator(page, button.first(), 'Delete all', { world: this });
+  // The dialog that asks, unless the inbox's settings skip confirmations: then the list empties at once. Whichever
+  // shows first tells which.
   const dialog = page.getByRole('dialog').filter({ visible: true });
-  const asked = await Promise.race([
-    dialog.first().waitFor({ state: 'visible', timeout: timeout(this) }).then(() => true),
-    page.getByText(EMPTY_TEXT).first().waitFor({ state: 'visible', timeout: timeout(this) }).then(() => false),
-  ]).catch(() => true);
-  if (asked) await dialog.first().getByRole('button', { name: 'Delete', exact: true }).click();
-  await page.getByText(EMPTY_TEXT).first().waitFor({ state: 'visible', timeout: timeout(this) }).catch(async (err) => {
+  const empty = page.getByText(EMPTY_TEXT).filter({ visible: true });
+  try {
+    await dialog.first().or(empty.first()).first().waitFor({ state: 'visible', timeout: timeout(this) });
+  } catch (err) {
+    if (!isTimeout(err)) throw err;
+    throw friendly({ message: 'Nothing happened after "Delete all": no dialog asked, and the inbox is not empty.', hint: 'Is the "Delete all" button covered?' });
+  }
+  if (await dialog.count()) {
+    await clickLocator(page, dialog.first().getByRole('button', { name: 'Delete', exact: true }), 'Delete', { world: this });
+  }
+  try {
+    await empty.first().waitFor({ state: 'visible', timeout: timeout(this) });
+  } catch (err) {
+    if (!isTimeout(err)) throw err;
     throw friendly({ message: 'The inbox is not empty after "Delete all".', cause: err, hint: 'Is mail still arriving?' });
-  });
+  }
   this.mailCurrent = null;
 });

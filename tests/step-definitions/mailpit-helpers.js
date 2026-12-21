@@ -11,7 +11,9 @@
 //   - only the mail that came after the scenario started counts, so mail of earlier runs never answers a step
 //     (worldParameters.mail.since: 'scenario' (default) or 'any').
 
-const { friendly } = require('webship-js/tests/step-definitions/webship');
+const webship = require('webship-js/tests/step-definitions/webship');
+
+const { friendly, waitBudget } = webship;
 
 // ---------------------------------------------------------------------------
 // Text
@@ -96,10 +98,22 @@ function mailUrl(world) {
   return String(own || `${siteRoot(world)}:8026`).replace(/\/+$/, '');
 }
 
-/** How long a step waits for mail to arrive, in milliseconds (worldParameters.mail.wait, seconds; 15 by default). */
+/**
+ * How long a step waits for mail to arrive, in milliseconds: worldParameters.mail.wait or MAIL_WAIT (seconds), else
+ * webship-js's waitBudget(world, 'page') (WEBSHIP_WAIT_PAGE, worldParameters.timeouts.page, 30 s by default).
+ */
 function waitFor(world) {
-  const seconds = Number(settings(world).wait || process.env.MAIL_WAIT || 15);
-  return Math.max(1, seconds) * 1000;
+  const seconds = Number(settings(world).wait || process.env.MAIL_WAIT);
+  return seconds > 0 ? seconds * 1000 : waitBudget(world, 'page');
+}
+
+/**
+ * How long "no email … should arrive" gives the site before it looks, in milliseconds: worldParameters.mail.quiet or
+ * MAIL_QUIET (seconds), else webship-js's waitBudget(world, 'lookup') (5 s by default).
+ */
+function quietFor(world) {
+  const seconds = Number(settings(world).quiet || process.env.MAIL_QUIET);
+  return seconds > 0 ? seconds * 1000 : waitBudget(world, 'lookup');
 }
 
 /** An address written in a step: an address, or the handle of an account of the users registry. */
@@ -123,7 +137,7 @@ async function api(world, route, { method = 'GET', raw = false, data } = {}) {
   const url = `${mailUrl(world)}${route}`;
   let response;
   try {
-    response = await world.context.request.fetch(url, { method, data, failOnStatusCode: false, timeout: 20000 });
+    response = await world.context.request.fetch(url, { method, data, failOnStatusCode: false, timeout: waitBudget(world, 'page') });
   } catch (err) {
     throw friendly({
       message: 'The mail catcher did not answer.',
@@ -196,14 +210,15 @@ async function mailFor(world, to, subject) {
 const described = (m) => `${m.subject} (to ${[...m.to, ...m.cc].join(', ') || 'nobody'})`;
 
 /**
- * Read something again and again until `ok` holds for it, or `timeout` is spent; then fail with the message `fail`
- * builds from the last reading.
+ * Read something again and again until `ok` holds for it, or `timeout` is spent (ms; waitFor(world) by default), with
+ * webship-js's `eventually`; then fail with the message `fail` builds from the last reading, in the step's own words,
+ * or with the read's own error when nothing could be read at all. A read must not wait for an element: it runs inside
+ * the wait.
  */
 async function eventually(world, read, ok, fail, timeout) {
-  const deadline = Date.now() + timeout;
   let value;
   let error;
-  for (;;) {
+  const reading = async () => {
     try {
       value = await read();
       error = undefined;
@@ -211,12 +226,15 @@ async function eventually(world, read, ok, fail, timeout) {
       value = undefined;
       error = err;
     }
-    if (value !== undefined && ok(value)) return value;
-    if (Date.now() > deadline) break;
-    await new Promise((r) => setTimeout(r, 250));
+    return value;
+  };
+  try {
+    return await webship.eventually(world, reading, (v) => v !== undefined && ok(v), { timeout: timeout || waitFor(world) });
+  } catch (missed) {
+    // webship-js's eventually throws only when the wait ran out: the step says why, in its own words.
+    if (error && value === undefined) throw error;
+    throw friendly(await fail(value));
   }
-  if (error && value === undefined) throw error;
-  throw friendly(await fail(value));
 }
 
 /** The newest mail of the scenario for an address (and subject), waited for. */
@@ -323,6 +341,7 @@ module.exports = {
   siteRoot,
   mailUrl,
   waitFor,
+  quietFor,
   address,
   api,
   mailbox,
